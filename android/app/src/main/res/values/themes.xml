@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LeafDrop" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5FAF8</item>
+        <item name="android:statusBarColor">#064E46</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#F5FAF8</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#0F766E</item>
+    </style>
+    <color name="launcher_background">#064E46</color>
+</resources>

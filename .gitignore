@@ -1,0 +1,27 @@
+# Python / Windows desktop
+.venv/
+build/
+dist/
+__pycache__/
+.pytest_cache/
+.orchestration/
+*.pyc
+*.pyo
+*.exe
+*.log
+
+# Android / Gradle
+.gradle/
+.kotlin/
+app/build/
+.idea/
+*.iml
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+
+# Secrets and local configuration
+.env
+agent_config.json
