@@ -55,6 +55,7 @@ import com.leafdrop.ai.ui.theme.*
 private val readPrompts = listOf(
     "分析当前配方" to "简要分析当前配方表，指出最值得关注的一组试验和原因。",
     "对比三个案例" to "比较三个案例的接触角分布，区分不同单位的主性能。",
+    "雾滴全分析" to com.leafdrop.ai.agent.SPRAY_REQUEST,
     "检查拍测质量" to "检查这次拍测质量，有动态曲线时一并解读。",
     "找绿色替代品" to "找 NP-10 的绿色替代品。",
     "核对标定" to "检查标定误差，区分示例与新增配对。",

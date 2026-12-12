@@ -62,8 +62,8 @@ _READ = (
           dict(_PAGE, run_geometric=_BOOL, fit_method=_FIT)),
     _spec("analyze_formulations", "分案例统计全量均值、极值、最佳记录和来源。可按材料或来源分组。",
           dict(_PAGE, case_key=_CASE, group_by=_enum(["case", "material", "source"]))),
-    _spec("inspect_measurement", "读取测量摘要、动态帧或轮廓坐标，不上传原图。",
-          dict(_PAGE, section=_enum(["summary", "frames", "contour"]))),
+    _spec("inspect_measurement", "雾滴照片、覆盖率和亮斑分布必须用 section=spray。侧视测角用 summary、frames 或 contour。",
+          dict(_PAGE, section=_enum(["summary", "frames", "contour", "spray"]))),
     _spec("read_analysis", "分页查当前分析缓存。materials 为完整材料台账，含高风险对照。",
           dict(_PAGE, section=_enum(["optimizer", "surface", "backtest", "curves", "traces", "ledger",
                                      "adjuvants", "materials"])), ["section"]),
@@ -170,6 +170,11 @@ class AgentTools:
         if read_only and name == "inspect_calibration" and isinstance(args, dict) and args.get("run_geometric"):
             raise ValueError("只读模式禁止重算几何标定。")
         _validate(args, spec["parameters"])
+        if name == "inspect_measurement" and args.get("section") == "spray":
+            reader = getattr(self.port, "spray_report", None)
+            if not reader:
+                raise ValueError("请先在拍测页打开照片。")
+            return dict(status="ok", report=reader())
         state = self.port.snapshot()
         handlers = {"query_formulation_data": analysis.query, "search_green_adjuvants": analysis.search,
                     "analyze_formulations": analysis.analyze, "inspect_measurement": analysis.inspect_measurement,

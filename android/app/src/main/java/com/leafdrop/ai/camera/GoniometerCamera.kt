@@ -457,7 +457,7 @@ private fun PitchHint(pitch: Double) {
             String.format(Locale.ROOT, "俯角 %.1f° · 拍后自动透视校正", pitch),
             Color(0xFFE2FDFF), Color(0xFF0A5861),
         )
-        else -> Triple("俯角偏大 · 建议放低手机", Color(0xFFFFE7B8), Color(0xFF704815))
+        else -> Triple("俯拍绿叶看覆盖 · 测角请放低手机", Color(0xFFFFE7B8), Color(0xFF704815))
     }
     Text(
         label, color = foreground, style = MaterialTheme.typography.labelMedium,

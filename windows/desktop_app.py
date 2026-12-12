@@ -33,7 +33,7 @@ def _smoke_test(window, pareto_projection):
     tilted = vision.last_measurement
     assert tilted and abs(tilted["theta_avg"] - 76.0) < 2.0, vision.error_label.text()
     assert abs(abs(tilted["orientation_correction_deg"]) - 35) < 2
-    print(f"PASS 1/6 视觉测角 · 35° 扶正后 {tilted['theta_avg']:.2f}°，静态示例 {reading['theta_avg']:.2f}°，原图与拟合预览有效，配方和历史表 32 → 33。")
+    print(f"PASS 1/7 视觉测角 · 35° 扶正后 {tilted['theta_avg']:.2f}°，静态示例 {reading['theta_avg']:.2f}°，原图与拟合预览有效，配方和历史表 32 → 33。")
 
     window.tabs.setCurrentWidget(optimizer)
     optimizer.goal_boxes["eco_cost_index"].setChecked(True)
@@ -45,14 +45,14 @@ def _smoke_test(window, pareto_projection):
     assert run.pareto_mask.shape == (33,) and run.pareto_mask.any(), "Pareto 掩码无效"
     assert len(run.recommendations) == optimizer.recommendation_table.rowCount() == 2, "推荐数不等于 2"
     assert "pred_std_eco_cost_index" in run.recommendations, "缺少生态成本的预测标准差"
-    print(f"PASS 2/6 三目标寻优，{run.pareto_mask.sum()} 个历史 Pareto 点，2 条推荐含生态成本标准差。")
+    print(f"PASS 2/7 三目标寻优，{run.pareto_mask.sum()} 个历史 Pareto 点，2 条推荐含生态成本标准差。")
 
     window.tabs.setCurrentWidget(adjuvant)
     adjuvant.crop_combo.setCurrentIndex(adjuvant.crop_combo.findData("wheat_wax"))
     adjuvant.replace_combo.setCurrentIndex(adjuvant.replace_combo.findData("np_10"))
     assert len(adjuvant.recommendations) > 0, "NP-10 替代推荐为空"
     assert not adjuvant.recommendations["eco_toxicity_tier"].eq(ECO_TIERS[-1]).any(), "推荐中出现高风险材料"
-    print(f"PASS 3/6 小麦强蜡质叶面得到 {len(adjuvant.recommendations)} 条 NP-10 绿色替代建议。")
+    print(f"PASS 3/7 小麦强蜡质叶面得到 {len(adjuvant.recommendations)} 条 NP-10 绿色替代建议。")
 
     window.tabs.setCurrentWidget(benchmark)
     benchmark.n_budget.setValue(7)
@@ -71,7 +71,7 @@ def _smoke_test(window, pareto_projection):
     assert benchmark.figure_inputs.get("pareto_subtitle") == pareto_projection, "缺少三目标投影说明"
     assert {"droplet_fitting.png", "pareto_front.png", "benchmark_convergence.png"} <= benchmark.generated_figures.keys()
     assert all(benchmark.figure_previews[name].has_image for name in benchmark.generated_figures)
-    print(f"PASS 4/6 四策略（预算 7，种子 2），等效减施 50.00%，{len(benchmark.generated_figures)} 张同源 300 DPI 配图。")
+    print(f"PASS 4/7 四策略（预算 7，种子 2），等效减施 50.00%，{len(benchmark.generated_figures)} 张同源 300 DPI 配图。")
 
     window.tabs.setCurrentWidget(calibration)
     calibration.run_target_button.click()
@@ -83,7 +83,7 @@ def _smoke_test(window, pareto_projection):
     calibration.physical_canvas.canvas.draw()
     bland = calibration.physical_canvas.figure.axes[1]
     assert "Bland" in bland.get_title() and len(bland.lines) == 3 and len(bland.collections) == 1
-    print(f"PASS 5/6 几何靶标 15/15，MAE {target['mae_deg']:.4f}°；6 组实体配对及 Bland–Altman 图有效。")
+    print(f"PASS 5/7 几何靶标 15/15，MAE {target['mae_deg']:.4f}°；6 组实体配对及 Bland–Altman 图有效。")
 
     window.tabs.setCurrentIndex(5)
     assert window.tabs.count() == 6 and window.tabs.tabText(5) == "AI 助手"
@@ -105,7 +105,14 @@ def _smoke_test(window, pareto_projection):
     else:
         raise AssertionError("顶视参考未拦截助手写回。")
     assert len(window.dataset_df) == 33
-    print("PASS 6/6 AI 助手 · 21 个工具，7 个只读，标定禁止重算，顶视写回已拦截。")
+    print("PASS 6/7 AI 助手 · 21 个工具，7 个只读，标定禁止重算，顶视写回已拦截。")
+    window.tabs.setCurrentIndex(0)
+    spray = window.vision_tab.spray
+    window.vision_tab.load_spray_demo()
+    wait("叶面雾滴分析", spray.status)
+    assert spray.result is not None and len(spray.result.drops) == 6, spray.status.text()
+    assert not spray.isHidden() and window.vision_tab.last_measurement is None
+    print("PASS 7/7 拍测内雾滴分析 · 合成示例 6 个候选。")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -144,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
             app.processEvents()
     if not tasks_finished:
         return 1
-    print("LeafDrop AI smoke test: 6 passed, 0 failed.")
+    print("LeafDrop AI smoke test: 7 passed, 0 failed.")
     return 0
 
 

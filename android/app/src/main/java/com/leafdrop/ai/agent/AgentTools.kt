@@ -34,6 +34,7 @@ data class CalibrationSnapshot(
 )
 
 interface AgentWorkspacePort {
+    suspend fun sprayReport(): String = error("请先在拍测页单拍或选择绿叶照片。")
     suspend fun getOverview(): OverviewSnapshot
     suspend fun getDataset(): FormulationDataset?
     suspend fun runOptimization(
@@ -167,6 +168,9 @@ class AgentTools(private val workspace: AgentWorkspacePort) {
         val enabled = if (readOnly) readTools else AGENT_TOOL_SPECS
         val spec = requireNotNull(enabled.find { it.name == call.name }) { if (readOnly) "当前仅允许查询已有数据。" else "未识别工具：${call.name}" }
         args.requireKeys(spec.parametersSchemaJson.optJSONObject("properties")!!.keys().asSequence().toSet())
+        if (call.name == "inspect_measurement" && args.optString("section") == "spray") {
+            return result(json("report" to workspace.sprayReport()),"已读取雾滴统计")
+        }
         return when (call.name) {
             "get_workspace_overview" -> workspace.getOverview().let { result(it.toJson(), "已读取工作区概览") }
             "query_formulation_data" -> workspace.getOverview().selectDataset(args).let { dataset ->

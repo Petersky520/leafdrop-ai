@@ -4,7 +4,7 @@
 
 **LeafDrop AI** is a local-first toolkit for leaf-surface wetting measurement and green pesticide formulation research. It measures droplet contact angles from side-view photos, screens green adjuvants, runs multi-objective Bayesian optimization of formulations, back-tests strategies, and tracks calibration evidence. Core calculations run locally. The optional AI assistant sends requests to the configured provider.
 
-Current release: **v1.3.1** (Windows desktop and Android).
+Current release: **v1.6.0** (Windows desktop and Android).
 
 | Directory | Platform | Stack |
 | --- | --- | --- |
@@ -12,6 +12,14 @@ Current release: **v1.3.1** (Windows desktop and Android).
 | [`android/`](android) | Native Android app (API 26+) | Kotlin, Jetpack Compose (Material 3), CameraX, Canvas |
 
 A companion cross-harness Agent Skill (Codex, Antigravity, DeepSeek Harness, Claude Code, Gemini CLI, Cursor) with a pure `numpy` + `Pillow` offline CLI lives in a separate repository: <https://github.com/Petersky520/leafdrop-ai-skill>.
+
+## Leaf droplet analysis
+
+[Download release 0.1.0](https://github.com/Petersky520/leafdrop-ai/releases/tag/0.1.0) for Windows x64 or Android. Both packages identify the app as v1.6.0.
+
+On Android, open 拍测 → 实时相机 → 单拍即测 or choose a photo. On Windows, use Ctrl+1 to open a photo or capture a USB camera frame. Green leaf images show candidate counts, projected coverage, size distribution and grid variation in the same view. Side-view silhouettes use contact-angle fitting. Override automatic routing before capture if needed.
+
+Review highlights and overlapping leaves before interpreting the results. Physical sizes require a reference scale. Projected coverage alone cannot establish retention or efficacy. Export a local HTML report or ask the configured assistant to interpret the summary.
 
 ## Features (both platforms)
 

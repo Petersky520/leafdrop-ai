@@ -16,7 +16,7 @@ from uuid import uuid4
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-INSTALLER_NAME = "LeafDropAI_Setup_v1.3.1_win64.exe"
+INSTALLER_NAME = "LeafDropAI_Setup_v1.6.0_win64.exe"
 ICON_PATH = Path("packaging/assets/leafdrop.ico")
 RUNNER_PATH = Path("packaging/runtime_runner.py")
 EXCLUDED_PATH_PARTS = {".venv", ".git", ".orchestration", ".agents", "tests", "__pycache__", "build", "dist"}

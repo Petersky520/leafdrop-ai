@@ -163,7 +163,10 @@ private fun LeafDropApp(vm: LeafDropViewModel = viewModel()) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (page) {
-                    Page.MEASURE -> MeasureScreen(state, vm)
+                    Page.MEASURE -> MeasureScreen(state, vm) {
+                        showAgent = true
+                        vm.sendAgentMessage(com.leafdrop.ai.agent.SPRAY_REQUEST)
+                    }
                     Page.OPTIMIZER -> OptimizerScreen(state, vm)
                     Page.ADJUVANT -> AdjuvantScreen(state, vm)
                     Page.BENCHMARK -> BenchmarkScreen(state, vm)

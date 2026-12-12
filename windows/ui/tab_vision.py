@@ -23,6 +23,9 @@ from core.contact_angle import (
 )
 from core.formulation_db import append_measured_sample, is_high_risk_adjuvant
 from core.report_export import export_wetting_report_html
+from ui.tab_spray import SprayPanel
+from core.spray import demo as spray_demo
+from core.spray_report import inspect_photo
 from ui.theme import ACCENT, PRIMARY, WETTING_TIER_COLORS
 from ui.widgets import (
     FIT_METHOD_LABELS, AsyncTaskRunner, Collapsible, DataFrameTable, DropPreviewCard, KpiCard,
@@ -46,6 +49,17 @@ class _Reading:
     annotated: np.ndarray | None = None
     sequence: dict | None = None
     error: str = ""
+    spray: tuple | None = None
+
+
+def _photo(image, source, parameters, options):
+    mode,cut,area = options
+    sample = image[::4,::4].astype(np.int16)
+    b,g,r = (sample[:,:,i] for i in range(3))
+    green = (g>=40) & (g-r>=6) & (g-b>=12)
+    if mode == "spray" or (mode == "auto" and green.mean() >= .12):
+        return _Reading(source,image,spray=inspect_photo(image,cut,area))
+    return _single_frame(image,source,parameters)
 
 
 def _single_frame(image, source, parameters):
@@ -167,9 +181,16 @@ class VisionTab(QWidget):
         content = QWidget()
         body = QVBoxLayout(content)
         body.addWidget(self._acquisition_panel())
-        body.addWidget(self._measurement_panel())
+        self.spray = SprayPanel()
+        self.spray.setMinimumHeight(570)
+        self.spray.hide()
+        self.spray.runner.finished.connect(self._update_actions)
+        body.addWidget(self.spray)
+        self.angle_panel = self._measurement_panel()
+        body.addWidget(self.angle_panel)
         body.addWidget(self._sequence_panel())
-        body.addWidget(self._append_panel())
+        self.append_panel = self._append_panel()
+        body.addWidget(self.append_panel)
         body.addStretch()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -179,8 +200,8 @@ class VisionTab(QWidget):
             self.load_demo()
 
     def _acquisition_panel(self):
-        panel, layout = card("液滴图像与动态采集")
-        self.image_button = button("打开单张液滴图", self._choose_image, primary=True)
+        panel, layout = card("拍测 · 绿叶雾滴自动统计，侧视剪影测角")
+        self.image_button = button("打开照片", self._choose_image, primary=True)
         self.batch_button = button("批量分析文件夹", self._choose_batch)
         self.video_button = button("导入铺展视频", self._choose_video)
         self.watch_button = button("开启文件夹监控", self._toggle_watch)
@@ -206,6 +227,19 @@ class VisionTab(QWidget):
         actions.addLayout(demo, 1, 2)
         layout.addLayout(actions)
 
+        mode_row = QHBoxLayout()
+        self.photo_mode = QComboBox()
+        for text,key in [("自动识别","auto"),("叶面雾滴","spray"),("侧视测角","angle")]:
+            self.photo_mode.addItem(text,key)
+        mode_row.addWidget(label("单拍或选图",wrap=False))
+        mode_row.addWidget(self.photo_mode,1)
+        self.spray_demo_button = button("叶面雾滴示例",self.load_spray_demo)
+        mode_row.addWidget(self.spray_demo_button)
+        layout.addLayout(mode_row)
+        self.fit_panel = QWidget()
+        layout.addWidget(self.fit_panel)
+        layout = QVBoxLayout(self.fit_panel)
+        layout.setContentsMargins(0,0,0,0)
         polarity_form, method_form = QFormLayout(), QFormLayout()
         self.polarity_combo, self.method_combo = QComboBox(), QComboBox()
         self.polarity_combo.addItem("背光暗液滴剪影", "backlight_dark_drop")
@@ -399,7 +433,7 @@ class VisionTab(QWidget):
             return self.load_image(image)
         if image is None:
             raise ValueError("请提供示例或液滴图像。")
-        return self._start("new", partial(_single_frame, image, source, self._parameters()), "正在测量图像…")
+        return self._start("new", partial(_photo, image, source, self._parameters(), self.photo_options()), "正在测量图像…")
 
     def _parameters_changed(self):
         self.settings_changed.emit()
@@ -407,8 +441,11 @@ class VisionTab(QWidget):
             self._recalculate_timer.start()
 
     def _start(self, kind, task, status):
-        if self._closing or self.runner.busy:
+        if self._closing or self.runner.busy or self.spray.runner.busy:
             return False
+        if kind == "new":
+            self.spray.available = False
+            self.spray.setEnabled(False)
         self._job = kind
         self.error_label.hide()
         self.status.setText(status)
@@ -417,9 +454,9 @@ class VisionTab(QWidget):
         return started
 
     def _update_actions(self):
-        idle = not self.runner.busy and not self._closing
+        idle = not self.runner.busy and not self._closing and not self.spray.runner.busy
         has_result = self.last_measurement is not None
-        for control in (self.image_button, self.batch_button, self.video_button, self.camera_button, self.demo_button):
+        for control in (self.image_button, self.batch_button, self.video_button, self.camera_button, self.demo_button, self.spray_demo_button, self.photo_mode):
             control.setEnabled(idle)
         self.recalculate_button.setEnabled(idle and self._source_image is not None)
         self.save_png_button.setEnabled(idle and has_result)
@@ -440,12 +477,20 @@ class VisionTab(QWidget):
         """加载一套合成静态或动态示例，并恢复示例的极性与基线设置。"""
         return self.load_measurement_input(demo=preset_key or self.demo_combo.currentData())
 
+    def photo_options(self):
+        return self.photo_mode.currentData(), self.spray.cut.value(), self.spray.area.value()
+
+    def load_spray_demo(self):
+        return self._start("new",partial(_photo,spray_demo(),"合成示例",self._parameters(),("auto",26,20)),
+                           "正在分析叶面雾滴…")
+
     def load_image(self, path):
         """后台解码单张图像并进行四法测角。"""
         parameters = self._parameters()
 
+        options = self.photo_options()
         def measure():
-            return _single_frame(load_image_bgr(path), f"图像 · {Path(path).name}", parameters)
+            return _photo(load_image_bgr(path), f"图像 · {Path(path).name}", parameters, options)
 
         return self._start("new", measure, f"正在测量 {Path(path).name}…")
 
@@ -489,8 +534,9 @@ class VisionTab(QWidget):
         index = devices[names.index(name)]["index"]
         parameters = self._parameters()
 
+        options = self.photo_options()
         def capture():
-            return _single_frame(capture_camera_frame(index), f"USB 抓拍 · {name}", parameters)
+            return _photo(capture_camera_frame(index), f"USB 抓拍 · {name}", parameters, options)
 
         self._start("new", capture, f"正在从 {name} 抓拍…")
 
@@ -592,6 +638,7 @@ class VisionTab(QWidget):
             if not self._tracker.folder.is_dir():
                 self.stop_folder_watch()
         elif self._job != "devices":
+            self._display_spray(False)
             self._source_image = None
             self.original_preview.set_image(None)
             self._show_measurement(None, None)
@@ -614,7 +661,26 @@ class VisionTab(QWidget):
             self._watch_pending = False
             self._scan_folder()
 
+    def _display_spray(self, active):
+        self.spray.setVisible(active)
+        self.spray.setEnabled(True)
+        if not active:
+            self.spray.available = False
+            self.spray.report = ""
+            self.spray.base = self.spray.result = self.spray.full = None
+        for panel in (self.angle_panel,self.append_panel,self.fit_panel):
+            panel.setVisible(not active)
+
     def _show_reading(self, result):
+        self._display_spray(result.spray is not None)
+        if result.spray is not None:
+            self._source_image = None
+            self._source = ""
+            self.original_preview.set_image(None)
+            self._show_measurement(None,None)
+            self._show_sequence(None,"")
+            self.spray.ready((result.source,result.spray))
+            return
         self._source_image, self._source = result.image, result.source
         self.original_preview.set_image(result.image)
         self._show_measurement(result.measurement, result.annotated)

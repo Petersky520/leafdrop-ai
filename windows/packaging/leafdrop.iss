@@ -1,5 +1,5 @@
 ﻿#define MyAppName "LeafDrop AI"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.6.0"
 #define MyAppPublisher "LeafDrop AI Team"
 #define MyAppExeName "LeafDropAI.exe"
 
@@ -17,7 +17,7 @@ DefaultGroupName=LeafDrop AI
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 OutputDir=..\dist
-OutputBaseFilename=LeafDropAI_Setup_v1.3.1_win64
+OutputBaseFilename=LeafDropAI_Setup_v1.6.0_win64
 SetupIconFile=assets\leafdrop.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 VersionInfoDescription=LeafDrop AI 原生 Windows 桌面应用

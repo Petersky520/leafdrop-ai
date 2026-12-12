@@ -138,7 +138,7 @@ def test_window_menus_dataset_modes_and_thread_cleanup(window, qt_app, workspace
     assert "EHVI-MC" in captured[0][1] and "50–150 元" in captured[1][1]
     assert "360°" in captured[0][1] and "cos β = cos θ cos α" in captured[0][1]
     assert "4°–32°" in captured[1][1] and "30 秒" in captured[1][1]
-    assert "LeafDrop AI v1.3.1" in captured[2][1]
+    assert "LeafDrop AI v1.6.0" in captured[2][1]
     assert {"streamlit", "plotly", "PySide6.QtWebEngineWidgets"}.isdisjoint(sys.modules)
 
     window.case_combo.setCurrentIndex(window.case_combo.findData("apple_leaf_microcapsule"))
@@ -810,7 +810,7 @@ def test_close_while_worker_dispatch_is_pending(window, qt_app):
 
 
 def test_desktop_main_smoke_test():
-    """不预设 Qt 平台，通过独立进程离屏运行六个模块的冒烟检查。"""
+    """不预设 Qt 平台，通过独立进程离屏运行六个模块的七项检查，完成拍测雾滴功能的冒烟检查。"""
     env = os.environ.copy()
     env.pop("QT_QPA_PLATFORM", None)
     env["PYTHONIOENCODING"] = "utf-8"
@@ -824,9 +824,9 @@ def test_desktop_main_smoke_test():
     )
     assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
     assert "Qt platform: offscreen" in result.stdout
-    for index in range(1, 7):
-        assert f"PASS {index}/6" in result.stdout
-    assert "6 passed, 0 failed" in result.stdout
+    for index in range(1, 8):
+        assert f"PASS {index}/7" in result.stdout
+    assert "7 passed, 0 failed" in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -849,7 +849,7 @@ def test_desktop_main_reports_smoke_failure(monkeypatch, capsys, error, tasks_fi
     assert desktop_app.main(["--smoke-test"]) == 1
     output = capsys.readouterr()
     assert message in output.err
-    assert "6 passed, 0 failed" not in output.out
+    assert "7 passed, 0 failed" not in output.out
     desktop.close.assert_called_once_with()
     desktop.wait_for_background_tasks.assert_called_once_with(30000)
     app.processEvents.assert_called_once_with()

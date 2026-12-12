@@ -47,6 +47,7 @@ enum class VisionMode { IMAGE_AND_DEMO, CAMERA }
 
 data class VisionState(
     val mode: VisionMode = VisionMode.IMAGE_AND_DEMO,
+    val photoMode: PhotoMode = PhotoMode.AUTO,
     val polarity: DropletPolarity = DropletPolarity.BACKLIGHT_DARK_DROP,
     val method: FitMethod = FitMethod.ELLIPSE,
     val baselineY: Float = 0f,
@@ -122,6 +123,7 @@ class LeafDropViewModel(application: Application) : AndroidViewModel(application
     private val repository = LocalRepository(application)
     private val agentConfigStore = AgentConfigStore(application)
     private val llmClient = LlmClient()
+    val spray = com.leafdrop.ai.ui.screens.SprayController(viewModelScope)
     private val agentOrchestrator = AgentOrchestrator(AgentWorkspace(), llmClient)
     private val mutableState = MutableStateFlow(LeafDropState())
     val state = mutableState.asStateFlow()
@@ -210,7 +212,15 @@ class LeafDropViewModel(application: Application) : AndroidViewModel(application
         VisionInput("合成示例 · ${demo.title}", demo.image ?: demo.frames.first(), demo.frames, demo.timestampsS)
     }
 
-    fun openImage(uri: Uri) = loadVision("读取图片") { mediaInput(uri, video = false) }
+    fun setPhotoMode(mode: PhotoMode) {
+        mutableState.update { it.copy(vision = it.vision.copy(photoMode = mode)) }
+    }
+
+    fun sprayExample() = loadVision("分析雾滴示例", single = true, sprayDemo = true) {
+        VisionInput("合成示例 · 叶面雾滴", com.leafdrop.ai.ui.screens.exampleLeaf())
+    }
+
+    fun openImage(uri: Uri) = loadVision("读取图片", single = true) { mediaInput(uri, video = false) }
     fun openVideo(uri: Uri) = loadVision("导入视频") { mediaInput(uri, video = true, showProgress = true) }
 
     private suspend fun mediaInput(uri: Uri, video: Boolean, showProgress: Boolean = false) = withContext(Dispatchers.IO) {
@@ -222,7 +232,7 @@ class LeafDropViewModel(application: Application) : AndroidViewModel(application
         } else VisionInput("相册图片", decodeUriToRgbImage(getApplication(), uri))
     }
 
-    fun acceptPhoto(image: RgbImage, cameraPitchDeg: Double? = null) = loadVision("分析相机照片") {
+    fun acceptPhoto(image: RgbImage, cameraPitchDeg: Double? = null) = loadVision("分析相机照片", single = true) {
         VisionInput("相机实拍", image, cameraPitchDeg = cameraPitchDeg)
     }
 
@@ -230,8 +240,11 @@ class LeafDropViewModel(application: Application) : AndroidViewModel(application
         VisionInput("相机定时连拍", images.first(), images, times, cameraPitchDeg)
     }
 
-    private fun loadVision(action: String, useDefaultFit: Boolean = false, source: suspend () -> VisionInput) {
-        if (Work.VISION in state.value.busy) return
+    private fun loadVision(action: String, useDefaultFit: Boolean = false, single: Boolean = false,
+                           sprayDemo: Boolean = false, source: suspend () -> VisionInput) {
+        if (Work.VISION in state.value.busy || spray.busy) return
+        val mode = if (sprayDemo) PhotoMode.AUTO else state.value.vision.photoMode
+        spray.clearPhoto()
         visionInput = null
         mutableState.update {
             val settings = if (useDefaultFit) VisionState() else it.vision
@@ -244,10 +257,17 @@ class LeafDropViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val input = source()
-                visionInput = input
-                analyzeVision(input)
+                if (single && mode.useSpray(input.representative)) {
+                    mutableState.update { it.copy(vision = it.vision.copy(progress = "正在统计叶面雾滴",source = input.label)) }
+                    spray.analyze(input.representative, sprayDemo)
+                } else {
+                    visionInput = input
+                    analyzeVision(input)
+                }
             } catch (error: Exception) {
                 reportFailure(action, error)
+            } catch (_: OutOfMemoryError) {
+                message("内存不足，请裁剪后重新选择图片。")
             } finally {
                 mark(Work.VISION, false)
                 mutableState.update { it.copy(vision = it.vision.copy(progress = null)) }
@@ -299,6 +319,7 @@ class LeafDropViewModel(application: Application) : AndroidViewModel(application
             }
         } else null
         currentCoroutineContext().ensureActive()
+        spray.clearPhoto()
         visionInput = input
         mutableState.update { it.copy(vision = fitted.copy(sequence = sequence)) }
     }
@@ -755,6 +776,7 @@ class LeafDropViewModel(application: Application) : AndroidViewModel(application
     }
 
     private inner class AgentWorkspace : AgentWorkspacePort {
+        override suspend fun sprayReport(): String = spray.report()
         override suspend fun getOverview(): OverviewSnapshot {
             val current = state.value
             return OverviewSnapshot(current.dataset, current.vision.source, current.vision.result, current.vision.sequence,

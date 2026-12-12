@@ -25,7 +25,7 @@ from ui.widgets import button, card, compact_combo, label, save_with_dialog
 
 
 _SUBTITLE = "绿色农药减施增效处方 AI 优化与便携式手机视觉叶面接触角快测平台"
-_TABS = ("视觉测角", "配方寻优", "助剂筛选", "回测与出图", "双层标定", "AI 助手")
+_TABS = ("拍测", "配方寻优", "助剂筛选", "回测与出图", "双层标定", "AI 助手")
 _CASE_LABELS = {
     "wheat_wax_nanoemulsion": "小麦蜡质叶 · 纳米乳 ME",
     "apple_leaf_microcapsule": "苹果/甘蓝叶 · 微囊 CS",
@@ -101,6 +101,7 @@ class LeafDropMainWindow(QMainWindow):
         self.calibration_tab = CalibrationTab()
         self.workspace = DesktopAgentWorkspacePort(self)
         self.agent_tab = AgentTab(self.workspace, config_store)
+        self.vision_tab.spray.ask.connect(self.ask_spray)
         self.tabs = QTabWidget()
         for title, tab in zip(_TABS, (
             self.vision_tab, self.optimizer_tab, self.adjuvant_tab, self.benchmark_tab, self.calibration_tab,
@@ -133,7 +134,7 @@ class LeafDropMainWindow(QMainWindow):
             self.vision_tab.runner, self.optimizer_tab.runner, self.optimizer_tab.surface_runner,
             self.benchmark_tab.runner, self.benchmark_tab.figure_runner,
             self.calibration_tab.runner, self.calibration_tab.export_runner,
-            self.agent_tab.runner, self.agent_tab.test_runner,
+            self.agent_tab.runner, self.agent_tab.test_runner, self.vision_tab.spray.runner,
         )
         for runner in self._runners:
             runner.finished.connect(self._finish_close)
@@ -287,7 +288,19 @@ class LeafDropMainWindow(QMainWindow):
 
     def show_about(self):
         """显示应用定位以及内置数据的来源。"""
-        QMessageBox.about(self, "关于 LeafDrop AI", f"LeafDrop AI v1.3.1（原生 Windows 桌面版）\n{_SUBTITLE}\n\n{self.dataset_meta['data_disclaimer']}")
+        QMessageBox.about(self, "关于 LeafDrop AI", f"LeafDrop AI v1.6.0（原生 Windows 桌面版）\n{_SUBTITLE}\n\n{self.dataset_meta['data_disclaimer']}")
+
+    def ask_spray(self):
+        from agent.orchestrator import SPRAY_REQUEST
+        agent = self.agent_tab
+        if agent.runner.busy or agent.pending or agent.input.toPlainText().strip():
+            QMessageBox.information(self, "AI 助手", "请先完成助手中未结束的任务或草稿。")
+            return
+        if QMessageBox.question(self,"Agent 解读","向已配置模型发送本次统计摘要和解读要求？不发送原图、路径或历史对话。") != QMessageBox.StandardButton.Yes:
+            return
+        self.tabs.setCurrentWidget(agent)
+        agent.fill_prompt(SPRAY_REQUEST)
+        agent.send_message()
 
     def wait_for_background_tasks(self, timeout_ms=15000):
         """在一个共享时限内等待所有模块的线程回收。"""

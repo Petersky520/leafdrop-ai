@@ -274,7 +274,7 @@ def test_csc_builds_x64_gui_executable(packaging_temp_dir):
 def test_inno_script_has_bom_localized_messages_and_required_entries():
     """Check the installer identity, settings, and Simplified Chinese wizard text."""
     script = (SCRIPTS / "leafdrop.iss").read_bytes()
-    assert build_installer.INSTALLER_NAME == "LeafDropAI_Setup_v1.3.1_win64.exe"
+    assert build_installer.INSTALLER_NAME == "LeafDropAI_Setup_v1.6.0_win64.exe"
     assert script.startswith(codecs.BOM_UTF8)
     text = script.decode("utf-8-sig")
     lines = text.splitlines()
@@ -282,7 +282,7 @@ def test_inno_script_has_bom_localized_messages_and_required_entries():
     app_id = "AppId={{7E29C4D1-8A6B-4E93-B5F2-19D84C72E301}}"
     assert [line for line in lines if line.startswith("AppId=")] == [app_id]
     assert {
-        '#define MyAppName "LeafDrop AI"', '#define MyAppVersion "1.3.1"',
+        '#define MyAppName "LeafDrop AI"', '#define MyAppVersion "1.6.0"',
         '#define MyAppPublisher "LeafDrop AI Team"', '#define MyAppExeName "LeafDropAI.exe"', app_id,
         "ArchitecturesAllowed=x64compatible", "ArchitecturesInstallIn64BitMode=x64compatible",
         "PrivilegesRequired=lowest", "PrivilegesRequiredOverridesAllowed=dialog",

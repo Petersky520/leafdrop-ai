@@ -39,10 +39,10 @@ import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun MeasureScreen(state: LeafDropState, vm: LeafDropViewModel) {
+fun MeasureScreen(state: LeafDropState, vm: LeafDropViewModel, onSprayAgent: () -> Unit) {
     val vision = state.vision
     val isTopDown = vision.result?.perspectiveMode == CapturePerspectiveMode.TOP_DOWN_FALLBACK
-    val busy = Work.VISION in state.busy
+    val busy = Work.VISION in state.busy || vm.spray.busy
     val exporting = Work.EXPORT in state.busy
     val chooseImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openImage) }
     val chooseVideo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openVideo) }
@@ -52,7 +52,7 @@ fun MeasureScreen(state: LeafDropState, vm: LeafDropViewModel) {
         else vm.message("相册写入权限未开启，可使用分享保存标注图。")
     }
 
-    PageHeading("叶面接触角测量", "拍摄或导入液滴图像，自动识别叶面基线。")
+    PageHeading("叶面拍测", "单拍或选图自动识别。俯拍绿叶看覆盖，侧拍单滴测角度。")
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         VisionMode.entries.forEachIndexed { index, mode ->
             val imageMode = mode == VisionMode.IMAGE_AND_DEMO
@@ -66,6 +66,19 @@ fun MeasureScreen(state: LeafDropState, vm: LeafDropViewModel) {
         }
     }
 
+    if (vision.mode == VisionMode.IMAGE_AND_DEMO) {
+        var choosing by remember { mutableStateOf(false) }
+        Box {
+            TextButton(onClick={choosing=true},enabled=!busy,modifier=Modifier.testTag("photo-mode")) {
+                Text("单拍与选图 · ${vision.photoMode.title}  ▾")
+            }
+            DropdownMenu(expanded=choosing,onDismissRequest={choosing=false}) {
+                PhotoMode.entries.forEach { option ->
+                    DropdownMenuItem(text={Text(option.title)},onClick={vm.setPhotoMode(option);choosing=false})
+                }
+            }
+        }
+    }
     if (vision.mode == VisionMode.CAMERA) {
         GoniometerCamera(
             onImageCaptured = vm::acceptPhoto,
@@ -74,6 +87,7 @@ fun MeasureScreen(state: LeafDropState, vm: LeafDropViewModel) {
             onError = vm::message,
             modifier = Modifier.fillMaxWidth(),
         )
+        return
     } else {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FilledTonalButton(onClick = { chooseImage.launch(arrayOf("image/*")) }, enabled = !busy) {
@@ -86,7 +100,10 @@ fun MeasureScreen(state: LeafDropState, vm: LeafDropViewModel) {
                 Spacer(Modifier.width(6.dp))
                 Text("导入视频")
             }
-            listOf(
+            OutlinedButton(onClick=vm::sprayExample, enabled=!busy, modifier=Modifier.testTag("spray-demo")) {
+                Text("雾滴示例")
+            }
+            if (vm.spray.current == null) listOf(
                 "对照示例 · 108°" to "control_hydrophobic",
                 "优化示例 · 38°" to "optimized_wetting",
                 "动态示例 · 8 帧" to "dynamic_spreading",
@@ -98,6 +115,10 @@ fun MeasureScreen(state: LeafDropState, vm: LeafDropViewModel) {
     }
 
     vision.progress?.let { InlineLoading(it) }
+    if (vm.spray.current != null) {
+        SprayResults(vm.spray,onSprayAgent)
+        return
+    }
     if (vision.result != null || vision.hasManualBaselineOffset) {
         BaselineStatus(vision.result, vision.hasManualBaselineOffset)
     }

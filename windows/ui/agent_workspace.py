@@ -78,6 +78,14 @@ class DesktopAgentWorkspacePort(QObject):
     def snapshot(self) -> WorkspaceState:
         return self._call(self._snapshot)
 
+    def spray_report(self):
+        def current():
+            tab = self.window.vision_tab.spray
+            if not tab.available or tab.runner.busy or not tab.report:
+                raise ValueError('请先在拍测页选择照片并等待完成。')
+            return tab.report
+        return self._call(current)
+
     def _snapshot(self):
         if self._state is None:
             window = self.window
